@@ -169,6 +169,13 @@ npm run dev                       # http://localhost:5173
 
 Backend settings can be overridden with `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PORT`, `CORS_ALLOWED_ORIGINS`.
 
+## Dependencies, secrets and updates
+
+- **Pinned versions.** Frontend: `frontend/package-lock.json` locks every npm package (CI installs with `npm ci`). Backend: Maven has no lock file like NuGet's `packages.lock.json`. The equivalent is the pinned `spring-boot-starter-parent` version in `backend/pom.xml` (3.3.4), which fixes the version of every dependency we use, including the PostgreSQL driver and `spring-security-crypto`. Any future dependency outside that BOM needs an explicit `<version>`.
+- **No secrets in git.** `backend/src/main/resources/application-example.yml` is a template with `CHANGE_ME` placeholders. Copy it to `application-local.yml` (git-ignored) and run with `-Dspring-boot.run.profiles=local`. In production the values come from environment variables. `application.yml` still has local-only defaults for the Docker Postgres (`salonbooking`/`salonbooking`), which are not production credentials. Never reuse them on Render.
+- **`.gitignore`** covers Java/Maven output, Node, IDE files, and secrets (`.env*` except `.env.example`, `application-local.yml`, keys).
+- **Dependabot** (`.github/dependabot.yml`) opens weekly pull requests for Maven, npm, Docker base images and GitHub Actions. CI runs on each one.
+
 ## Testing and CI
 
 ```bash
