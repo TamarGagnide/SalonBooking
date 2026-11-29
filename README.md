@@ -87,6 +87,8 @@ A fuller diagram with load balancer, protocols, sync/async and planned cache and
 
 What happens when a booking or cancellation request is lost, repeated or hits a dead database (CP vs AP, timeouts, retries, idempotency) is analysed in [`docs/DISTRIBUTED_RISKS.md`](docs/DISTRIBUTED_RISKS.md).
 
+The choice of web layer (Spring MVC), data access (JPA plus native SQL) and frontend (React SPA), scored against five criteria with page-by-page rendering, is in [`docs/TECH_DECISIONS.md`](docs/TECH_DECISIONS.md).
+
 **Frontend and backend are separate deployables.** They live in separate folders and deploy to different platforms. That is a normal client/server split and does not make the system microservices.
 
 ## Repository structure
