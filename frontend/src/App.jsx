@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as api from './api.js';
 import { LANGS, LangContext, useI18n } from './i18n.js';
 import Admin from './Admin.jsx';
+import Schedule from './Schedule.jsx';
 
 function loadUser() {
   try {
@@ -334,6 +335,11 @@ function Shell() {
     return () => window.removeEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
   }, [t]);
 
+  // The server enforces roles; these tabs only decide what to show.
+  const tabs = [{ id: 'booking', label: t('tabBooking') }];
+  if (user && (user.role === 'ADMIN' || user.role === 'STYLIST')) tabs.push({ id: 'schedule', label: t('tabSchedule') });
+  if (user?.role === 'ADMIN') tabs.push({ id: 'admin', label: t('tabAdmin') });
+
   return (
     <div className="app">
       <header>
@@ -352,17 +358,24 @@ function Shell() {
       </header>
       <main>
         {notice && !user && <p className="msg error">{notice}</p>}
-        {user?.role === 'ADMIN' && (
+        {tabs.length > 1 && (
           <div className="tabs">
-            <button className={view === 'booking' ? 'active' : 'secondary'} onClick={() => setView('booking')}>
-              {t('tabBooking')}
-            </button>
-            <button className={view === 'admin' ? 'active' : 'secondary'} onClick={() => setView('admin')}>
-              {t('tabAdmin')}
-            </button>
+            {tabs.map((tab) => (
+              <button key={tab.id} className={view === tab.id ? 'active' : 'secondary'} onClick={() => setView(tab.id)}>
+                {tab.label}
+              </button>
+            ))}
           </div>
         )}
-        {!user ? <AuthForm onAuth={onAuth} /> : user.role === 'ADMIN' && view === 'admin' ? <Admin /> : <Booking user={user} />}
+        {!user ? (
+          <AuthForm onAuth={onAuth} />
+        ) : view === 'admin' && user.role === 'ADMIN' ? (
+          <Admin />
+        ) : view === 'schedule' && (user.role === 'ADMIN' || user.role === 'STYLIST') ? (
+          <Schedule user={user} />
+        ) : (
+          <Booking user={user} />
+        )}
       </main>
       <footer>{t('footer')}</footer>
     </div>

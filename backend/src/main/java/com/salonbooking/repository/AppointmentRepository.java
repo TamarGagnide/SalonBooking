@@ -24,6 +24,22 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                        @Param("endTime") LocalDateTime endTime,
                                        @Param("status") AppointmentStatus status);
 
+    /** The stylist's active appointments that start in [from, to), earliest first. */
+    @Query("""
+        select a from Appointment a
+          join fetch a.customer
+          join fetch a.service
+        where a.stylist.id = :stylistId
+          and a.status = :status
+          and a.startTime >= :from
+          and a.startTime < :to
+        order by a.startTime
+        """)
+    List<Appointment> findScheduleForStylist(@Param("stylistId") Long stylistId,
+                                              @Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to,
+                                              @Param("status") AppointmentStatus status);
+
     Optional<Appointment> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
 
     List<Appointment> findByCustomerIdOrderByStartTimeDesc(Long customerId);

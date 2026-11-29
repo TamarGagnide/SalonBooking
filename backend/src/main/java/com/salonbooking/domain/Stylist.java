@@ -16,6 +16,9 @@ public class Stylist {
     @Column(name = "name_ka")
     private String nameKa;
 
+    @Column(name = "account_id")
+    private Long accountId;
+
     protected Stylist() {
     }
 
@@ -39,6 +42,14 @@ public class Stylist {
 
     public String getName() {
         return name;
+    }
+
+    public Long getAccountId() {
+        return accountId;
+    }
+
+    public void linkAccount(Long customerId) {
+        this.accountId = customerId;
     }
 
     public String getNameKa() {

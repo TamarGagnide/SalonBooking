@@ -93,3 +93,12 @@ export const adminDeleteStylist = (id) => request(`/api/admin/stylists/${id}`, {
 export const adminGetWorkingHours = (stylistId) => request(`/api/admin/stylists/${stylistId}/working-hours`);
 export const adminSaveWorkingHours = (stylistId, entries) =>
   request(`/api/admin/stylists/${stylistId}/working-hours`, json('PUT', entries));
+
+// ---- stylist schedule (SALON-09) ----
+export const myStylistProfile = () => request('/api/stylists/mine');
+export const stylistSchedule = (stylistId, date) =>
+  request(`/api/stylists/${stylistId}/schedule?` + new URLSearchParams({ date }));
+export const adminLinkAccount = (stylistId, email) =>
+  request(`/api/admin/stylists/${stylistId}/account`, json('PUT', { email }));
+export const adminUnlinkAccount = (stylistId) =>
+  request(`/api/admin/stylists/${stylistId}/account`, { method: 'DELETE' });

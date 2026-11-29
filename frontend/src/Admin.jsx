@@ -203,6 +203,28 @@ function StylistsAdmin({ stylists, reload }) {
     }
   }
 
+  async function link(s) {
+    const email = window.prompt(t('promptEmail'));
+    if (!email) return;
+    setMsg(null);
+    try {
+      await api.adminLinkAccount(s.id, email.trim());
+      setMsg({ type: 'ok', text: t('loginLinked') });
+    } catch (err) {
+      setMsg({ type: 'error', text: err.status === 404 ? t('noAccount') : errorText(err) });
+    }
+  }
+
+  async function unlink(s) {
+    setMsg(null);
+    try {
+      await api.adminUnlinkAccount(s.id);
+      setMsg({ type: 'ok', text: t('loginUnlinked') });
+    } catch (err) {
+      setMsg({ type: 'error', text: errorText(err) });
+    }
+  }
+
   async function remove(s) {
     if (!window.confirm(t('confirmDelete', { name: label(s) }))) return;
     setMsg(null);
@@ -224,6 +246,8 @@ function StylistsAdmin({ stylists, reload }) {
             <strong>{label(s)}</strong>
             <span className="row">
               <button className="secondary" onClick={() => setHoursFor(s)}>{t('workingHours')}</button>
+              <button className="secondary" onClick={() => link(s)}>{t('linkLogin')}</button>
+              <button className="secondary" onClick={() => unlink(s)}>{t('unlinkLogin')}</button>
               <button
                 className="secondary"
                 onClick={() => { setEditingId(s.id); setForm({ name: s.name, nameKa: s.nameKa || '' }); }}

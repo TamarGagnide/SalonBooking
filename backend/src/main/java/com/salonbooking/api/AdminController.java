@@ -2,6 +2,7 @@ package com.salonbooking.api;
 
 import com.salonbooking.api.dto.ServiceRequest;
 import com.salonbooking.api.dto.ServiceResponse;
+import com.salonbooking.api.dto.StylistAccountRequest;
 import com.salonbooking.api.dto.StylistRequest;
 import com.salonbooking.api.dto.StylistResponse;
 import com.salonbooking.api.dto.WorkingHoursEntry;
@@ -57,6 +58,18 @@ public class AdminController {
     @DeleteMapping("/stylists/{id}")
     public ResponseEntity<Void> deleteStylist(@PathVariable Long id) {
         catalog.deleteStylist(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/stylists/{id}/account")
+    public ResponseEntity<Void> linkStylistAccount(@PathVariable Long id, @Valid @RequestBody StylistAccountRequest request) {
+        catalog.linkAccount(id, request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/stylists/{id}/account")
+    public ResponseEntity<Void> unlinkStylistAccount(@PathVariable Long id) {
+        catalog.unlinkAccount(id);
         return ResponseEntity.noContent().build();
     }
 
