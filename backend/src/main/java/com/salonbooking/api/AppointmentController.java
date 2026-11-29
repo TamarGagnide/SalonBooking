@@ -50,13 +50,19 @@ public class AppointmentController {
 
     // POST /api/appointments - SALON-06 Book an Appointment
     @PostMapping("/api/appointments")
-    public ResponseEntity<AppointmentResponse> bookAppointment(@Valid @RequestBody BookAppointmentRequest request) {
+    public ResponseEntity<AppointmentResponse> bookAppointment(
+            @Valid @RequestBody BookAppointmentRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        String key = (idempotencyKey == null || idempotencyKey.isBlank()) ? null : idempotencyKey.trim();
+        if (key != null && key.length() > 64) {
+            throw new IllegalArgumentException("Idempotency-Key must be at most 64 characters");
+        }
         Customer customer = findOrThrow(customerRepository, request.customerId());
         Stylist stylist = findOrThrow(stylistRepository, request.stylistId());
         SalonService service = findOrThrow(salonServiceRepository, request.serviceId());
 
         Appointment appointment = appointmentService.bookAppointment(
-                customer, stylist, service, request.startTime(), request.endTime());
+                customer, stylist, service, request.startTime(), request.endTime(), key);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(appointment));
     }

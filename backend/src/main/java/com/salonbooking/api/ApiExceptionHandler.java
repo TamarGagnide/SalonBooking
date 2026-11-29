@@ -1,6 +1,7 @@
 package com.salonbooking.api;
 
 import com.salonbooking.service.AppointmentNotFoundException;
+import com.salonbooking.service.IdempotencyKeyReuseException;
 import com.salonbooking.service.SlotUnavailableException;
 import com.salonbooking.service.UnauthorizedActionException;
 import jakarta.persistence.EntityNotFoundException;
@@ -18,6 +19,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(SlotUnavailableException.class)
     public ResponseEntity<Map<String, String>> handleSlotUnavailable(SlotUnavailableException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(IdempotencyKeyReuseException.class)
+    public ResponseEntity<Map<String, String>> handleIdempotencyKeyReuse(IdempotencyKeyReuseException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler(UnauthorizedActionException.class)

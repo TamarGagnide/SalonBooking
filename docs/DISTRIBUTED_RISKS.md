@@ -36,17 +36,17 @@ Retrying is safe only when the operation is idempotent. Reads (availability, cat
 
 Retry policy for the client: at most 2 retries, exponential backoff (1 s, 3 s) with jitter, only on network errors, 502, 503 and 504. Never retry 4xx (a 409 will not change by asking again).
 
-### Idempotency (planned change, next PR)
+### Idempotency (implemented)
 
-Add an `Idempotency-Key` header (a UUID created by the browser when the user opens the booking form).
+`POST /api/appointments` accepts an optional `Idempotency-Key` header (max 64 characters). The frontend creates a UUID per booking attempt and reuses it on retry.
 
-- New table `idempotency_keys(key, customer_id, request_hash, appointment_id, created_at)` with a unique constraint on `(customer_id, key)`.
-- Server behaviour:
-  1. Key seen and same request: return the **original** 201 and appointment. No new insert.
-  2. Key seen but different request body: 422 (key reuse is a client bug).
-  3. Key not seen: book, store the key in the **same transaction** as the appointment. Both commit or neither does.
-- Two retries arriving at the same instant are serialised by the unique constraint, the same way the overlap constraint serialises bookings.
-- Keys expire after 24 hours (scheduled cleanup).
+- **Storage:** a nullable `idempotency_key` column on `appointments` with a partial unique index on `(customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL`. This is simpler than the separate table first proposed, and the key is stored in the same row, so it commits or rolls back together with the appointment. There is no cleanup job to run.
+- **Server behaviour:**
+  1. Key seen and same request: return the **original** appointment (201). No new insert.
+  2. Key seen but different stylist, service or time: **422** (key reuse is a client bug).
+  3. Key not seen: book as usual with the key on the new row.
+- **Two identical requests at the same instant:** the unique index lets one insert win. The loser catches the violation, looks the key up again, and returns the winner's appointment.
+- **No header:** behaves exactly as before.
 
 This turns "response lost" from a confusing 409 into a correct 201.
 
@@ -74,7 +74,7 @@ Cancel needs **no idempotency key**, because the verb and the state transition a
 
 ## Follow-up work
 
-- [ ] `Idempotency-Key` for booking (code, tests, frontend). Planned as its own feature PR.
+- [x] `Idempotency-Key` for booking (code, tests, frontend).
 - [ ] Client timeout and retry with backoff in `frontend/src/api.js`.
 - [ ] 503 mapping for database connectivity errors.
-- [ ] A test that sends the same booking twice with one key and expects one row.
+- [x] Tests: replay, key reuse, race, and the unique index (unit + integration).

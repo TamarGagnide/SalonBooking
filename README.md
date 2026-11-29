@@ -146,7 +146,7 @@ More detail in [`frontend/README.md`](frontend/README.md).
 | GET | `/api/stylists` | List stylists with `name` and `nameKa` (SALON-04) |
 | GET | `/api/services` | List services with `name`, `nameKa`, duration, price (SALON-03) |
 | GET | `/api/stylists/{stylistId}/availability` | Check a time slot (SALON-05) |
-| POST | `/api/appointments` | Book (SALON-06) |
+| POST | `/api/appointments` | Book (SALON-06). Optional `Idempotency-Key` header makes retries safe |
 | DELETE | `/api/appointments/{appointmentId}` | Cancel (SALON-08) |
 | GET | `/actuator/health` | Health check (used by Render) |
 
@@ -183,7 +183,7 @@ cd backend
 mvn test     # integration tests need Postgres running
 ```
 
-- 11 tests: 9 unit tests (overlap logic, booking rules, access control) and 2 integration tests (Postgres rejecting a double-booking insert).
+- 17 tests: 13 unit tests (overlap logic, booking rules, idempotent booking, access control) and 4 integration tests (Postgres rejecting a double-booking insert and a repeated idempotency key).
 - GitHub Actions (`.github/workflows/ci.yml`) runs three parallel jobs on every push and pull request to `main`: backend tests against a Postgres service container, the frontend production build, and the backend Docker image build.
 
 

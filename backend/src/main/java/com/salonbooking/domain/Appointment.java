@@ -34,6 +34,9 @@ public class Appointment {
     @Column(nullable = false)
     private AppointmentStatus status = AppointmentStatus.ACTIVE;
 
+    @Column(name = "idempotency_key", length = 64)
+    private String idempotencyKey;
+
     protected Appointment() {
     }
 
@@ -44,6 +47,12 @@ public class Appointment {
         this.service = service;
         this.startTime = startTime;
         this.endTime = endTime;
+    }
+
+    public Appointment(Customer customer, Stylist stylist, SalonService service,
+                        LocalDateTime startTime, LocalDateTime endTime, String idempotencyKey) {
+        this(customer, stylist, service, startTime, endTime);
+        this.idempotencyKey = idempotencyKey;
     }
 
     public void cancel() {
@@ -72,6 +81,10 @@ public class Appointment {
 
     public LocalDateTime getEndTime() {
         return endTime;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public AppointmentStatus getStatus() {

@@ -39,8 +39,17 @@ export const listServices = () => request('/api/services');
 export const checkAvailability = (stylistId, startTime, endTime) =>
   request(`/api/stylists/${stylistId}/availability?` + new URLSearchParams({ startTime, endTime }));
 
-export const bookAppointment = (payload) =>
-  request('/api/appointments', { method: 'POST', body: JSON.stringify(payload) });
+// One idempotency key per booking attempt: if the response is lost and we retry with the same
+// key, the server returns the original appointment instead of a false "slot taken" (409).
+export const newIdempotencyKey = () =>
+  (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+export const bookAppointment = (payload, idempotencyKey) =>
+  request('/api/appointments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(payload),
+  });
 
 export const cancelAppointment = (appointmentId, requestingCustomerId) =>
   request(`/api/appointments/${appointmentId}`, {
