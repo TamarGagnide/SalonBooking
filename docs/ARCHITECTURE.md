@@ -56,8 +56,8 @@ The service layer checks availability *before* writing (fast rejection with a cl
 | POST | `/api/customers` | SALON-01 | `{name, email, password}` | `201` `{id, name, email}` or `409` if email taken |
 | POST | `/api/auth/login` | SALON-02 | `{email, password}` | `200` `{id, name, email}` or `401` |
 | GET | `/api/stylists/{stylistId}/availability?startTime=&endTime=` | SALON-05 | — | `200` `{stylistId, startTime, endTime, available}` |
-| POST | `/api/appointments` | SALON-06 | `{customerId, stylistId, serviceId, startTime, endTime}` | `201` appointment or `409` if slot unavailable |
-| DELETE | `/api/appointments/{appointmentId}` | SALON-08 | `{requestingCustomerId}` | `200` cancelled appointment, `403` if not the owner (NFR-04), `404` if missing |
+| POST | `/api/appointments` | SALON-06 | `{stylistId, serviceId, startTime, endTime}` + `Authorization: Bearer` | `201` appointment, `401` no/invalid token, `409` slot unavailable |
+| DELETE | `/api/appointments/{appointmentId}` | SALON-08 | no body, `Authorization: Bearer` | `200` cancelled appointment, `401` no/invalid token, `403` if not the owner (NFR-04), `404` if missing |
 
 ## Database: PostgreSQL + schema
 
@@ -84,7 +84,7 @@ Tables: `customers`, `stylists`, `services`, `working_hours` (FK to `stylists`),
 
 ## Tech stack & risks
 
-**Stack:** Java 21, Spring Boot 3 (Web, Data JPA, Validation, Security-Crypto for password hashing), PostgreSQL 16, Maven, Docker/docker-compose. Frontend (React + Vite, live at https://salonbooking-frontend-flame.vercel.app/) lives in `frontend/` as a small demo UI; the backend is live at https://salonbooking-api.onrender.com on Render (see root `README.md`).
+**Stack:** Java 21, Spring Boot 3 (Web, Data JPA, Validation, Spring Security with JWT for authentication, BCrypt for passwords), PostgreSQL 16, Maven, Docker/docker-compose. Frontend (React + Vite, live at https://salonbooking-frontend-flame.vercel.app/) lives in `frontend/` as a small demo UI; the backend is live at https://salonbooking-api.onrender.com on Render (see root `README.md`).
 
 **Risks:**
 1. **Double-booking race condition under concurrent requests.** Two customers hitting "book" for the same overlapping slot at the same instant could both pass the app-level availability check before either commits. Mitigated by the DB `EXCLUDE` constraint (the actual safety net, not the app check) — proven in the integration test, which triggers the real Postgres error.

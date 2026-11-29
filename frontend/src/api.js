@@ -9,17 +9,38 @@ export class ApiError extends Error {
   }
 }
 
+// The JWT lives with the logged-in user in localStorage (see Shell in App.jsx).
+function currentToken() {
+  try {
+    return JSON.parse(localStorage.getItem('salon_user'))?.token || null;
+  } catch {
+    return null;
+  }
+}
+
+// Fired when the server rejects our token (expired or invalid) so the UI can log out.
+export const SESSION_EXPIRED_EVENT = 'salon:session-expired';
+
 async function request(path, options = {}) {
+  const token = currentToken();
+  const { headers: extraHeaders, ...rest } = options;
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json' },
-      ...options,
+      ...rest,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...extraHeaders,
+      },
     });
   } catch {
     throw new ApiError('Network error', 0, 'NETWORK');
   }
   const body = await res.json().catch(() => null);
+  if (res.status === 401 && token && path !== '/api/auth/login') {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
   if (!res.ok) {
     throw new ApiError(body?.error || `Request failed (${res.status})`, res.status);
   }
@@ -47,12 +68,11 @@ export const newIdempotencyKey = () =>
 export const bookAppointment = (payload, idempotencyKey) =>
   request('/api/appointments', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
   });
 
-export const cancelAppointment = (appointmentId, requestingCustomerId) =>
+export const cancelAppointment = (appointmentId) =>
   request(`/api/appointments/${appointmentId}`, {
     method: 'DELETE',
-    body: JSON.stringify({ requestingCustomerId }),
   });

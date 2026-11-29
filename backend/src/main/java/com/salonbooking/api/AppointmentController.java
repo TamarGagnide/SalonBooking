@@ -10,10 +10,13 @@ import com.salonbooking.repository.SalonServiceRepository;
 import com.salonbooking.repository.StylistRepository;
 import com.salonbooking.service.AppointmentNotFoundException;
 import com.salonbooking.service.AppointmentService;
+import com.salonbooking.security.TokenService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -52,12 +55,14 @@ public class AppointmentController {
     @PostMapping("/api/appointments")
     public ResponseEntity<AppointmentResponse> bookAppointment(
             @Valid @RequestBody BookAppointmentRequest request,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @AuthenticationPrincipal Jwt jwt) {
         String key = (idempotencyKey == null || idempotencyKey.isBlank()) ? null : idempotencyKey.trim();
         if (key != null && key.length() > 64) {
             throw new IllegalArgumentException("Idempotency-Key must be at most 64 characters");
         }
-        Customer customer = findOrThrow(customerRepository, request.customerId());
+        // Identity comes from the verified token, never from the request body.
+        Customer customer = findOrThrow(customerRepository, TokenService.customerId(jwt));
         Stylist stylist = findOrThrow(stylistRepository, request.stylistId());
         SalonService service = findOrThrow(salonServiceRepository, request.serviceId());
 
@@ -70,11 +75,11 @@ public class AppointmentController {
     // DELETE /api/appointments/{id} - SALON-08 Cancel an Appointment
     @DeleteMapping("/api/appointments/{appointmentId}")
     public ResponseEntity<AppointmentResponse> cancelAppointment(@PathVariable Long appointmentId,
-                                                                   @Valid @RequestBody CancelAppointmentRequest request) {
+                                                                   @AuthenticationPrincipal Jwt jwt) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentNotFoundException(appointmentId));
 
-        appointmentService.cancelAppointment(appointment, request.requestingCustomerId());
+        appointmentService.cancelAppointment(appointment, TokenService.customerId(jwt));
 
         return ResponseEntity.ok(AppointmentResponse.from(appointment));
     }
