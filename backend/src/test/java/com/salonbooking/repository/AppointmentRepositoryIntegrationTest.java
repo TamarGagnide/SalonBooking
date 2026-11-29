@@ -30,7 +30,8 @@ class AppointmentRepositoryIntegrationTest {
     @DynamicPropertySource
     static void postgresProperties(DynamicPropertyRegistry registry) {
         String dbHost = System.getProperty("integrationTest.dbHost", "localhost");
-        registry.add("spring.datasource.url", () -> "jdbc:postgresql://" + dbHost + ":5432/salonbooking");
+        String dbPort = System.getProperty("integrationTest.dbPort", "5432");
+        registry.add("spring.datasource.url", () -> "jdbc:postgresql://" + dbHost + ":" + dbPort + "/salonbooking");
         registry.add("spring.datasource.username", () -> "salonbooking");
         registry.add("spring.datasource.password", () -> "salonbooking");
     }

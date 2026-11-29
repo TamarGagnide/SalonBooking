@@ -23,6 +23,16 @@ public class Stylist {
         this.name = name;
     }
 
+    public Stylist(String name, String nameKa) {
+        this.name = name;
+        this.nameKa = nameKa;
+    }
+
+    public void update(String name, String nameKa) {
+        this.name = name;
+        this.nameKa = nameKa;
+    }
+
     public Long getId() {
         return id;
     }

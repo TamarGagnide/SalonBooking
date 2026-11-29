@@ -19,6 +19,10 @@ public class Customer {
     @Column(nullable = false)
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role = Role.CUSTOMER;
+
     protected Customer() {
     }
 
@@ -26,6 +30,11 @@ public class Customer {
         this.name = name;
         this.email = email;
         this.passwordHash = passwordHash;
+    }
+
+    public Customer(String name, String email, String passwordHash, Role role) {
+        this(name, email, passwordHash);
+        this.role = role;
     }
 
     public Long getId() {
@@ -42,5 +51,13 @@ public class Customer {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 }

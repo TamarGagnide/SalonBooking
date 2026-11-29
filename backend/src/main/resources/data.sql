@@ -1,19 +1,18 @@
 -- Demo seed data, applied on every startup (spring.sql.init.mode=always).
--- Stylists and services are upserted by id, so editing a name here and redeploying
--- renames the existing row. Working hours are only added for stylists that have none.
+-- Rows are only inserted when missing (ON CONFLICT DO NOTHING), so edits made through the admin
+-- API are never overwritten by a redeploy. Working hours are only added for stylists that have none.
 
 INSERT INTO stylists (id, name, name_ka) VALUES
     (1, 'Marita', 'მარიტა'),
     (2, 'Mancho', 'მანჩო'),
     (3, 'Nina', 'ნინა')
-ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, name_ka = EXCLUDED.name_ka;
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO services (id, name, name_ka, duration_minutes, price) VALUES
     (1, 'Haircut', 'თმის შეჭრა', 60, 30.00),
     (2, 'Hair coloring', 'თმის შეღებვა', 120, 80.00),
     (3, 'Manicure', 'მანიკური', 45, 25.00)
-ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, name_ka = EXCLUDED.name_ka,
-    duration_minutes = EXCLUDED.duration_minutes, price = EXCLUDED.price;
+ON CONFLICT (id) DO NOTHING;
 
 -- keep the id sequences ahead of the explicit ids above
 SELECT setval(pg_get_serial_sequence('stylists', 'id'), (SELECT MAX(id) FROM stylists));

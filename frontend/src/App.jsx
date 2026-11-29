@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as api from './api.js';
 import { LANGS, LangContext, useI18n } from './i18n.js';
+import Admin from './Admin.jsx';
 
 function loadUser() {
   try {
@@ -309,6 +310,7 @@ function Shell() {
   const { t } = useI18n();
   const [user, setUser] = useState(loadUser);
   const [notice, setNotice] = useState(null);
+  const [view, setView] = useState('booking');
 
   function onAuth(u) {
     localStorage.setItem('salon_user', JSON.stringify(u));
@@ -316,6 +318,7 @@ function Shell() {
     setUser(u);
   }
   function logout() {
+    setView('booking');
     localStorage.removeItem('salon_user');
     setUser(null);
   }
@@ -349,7 +352,17 @@ function Shell() {
       </header>
       <main>
         {notice && !user && <p className="msg error">{notice}</p>}
-        {user ? <Booking user={user} /> : <AuthForm onAuth={onAuth} />}
+        {user?.role === 'ADMIN' && (
+          <div className="tabs">
+            <button className={view === 'booking' ? 'active' : 'secondary'} onClick={() => setView('booking')}>
+              {t('tabBooking')}
+            </button>
+            <button className={view === 'admin' ? 'active' : 'secondary'} onClick={() => setView('admin')}>
+              {t('tabAdmin')}
+            </button>
+          </div>
+        )}
+        {!user ? <AuthForm onAuth={onAuth} /> : user.role === 'ADMIN' && view === 'admin' ? <Admin /> : <Booking user={user} />}
       </main>
       <footer>{t('footer')}</footer>
     </div>

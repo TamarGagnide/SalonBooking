@@ -55,3 +55,6 @@ ALTER TABLE appointments ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(64);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_customer_idempotency_key
     ON appointments (customer_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
+
+-- Roles: CUSTOMER (default), STYLIST, ADMIN. Admins are created from ADMIN_EMAIL/ADMIN_PASSWORD at startup.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER';

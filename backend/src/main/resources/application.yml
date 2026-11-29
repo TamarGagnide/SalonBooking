@@ -32,6 +32,10 @@ app:
     # set JWT_SECRET in every real deployment (render.yaml generates one on Render).
     secret: ${JWT_SECRET:dev-only-insecure-secret-change-me-0123456789abcdef}
     ttl-minutes: ${JWT_TTL_MINUTES:60}
+  admin:
+    # Optional first administrator, created at startup. Set both in the environment, never in git.
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   cors:
     # Comma-separated list of allowed frontend origins
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}

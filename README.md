@@ -44,11 +44,11 @@ The core engineering problem is the no-double-booking rule (see [Design decision
 | Backend: register, login, availability, book, cancel | Implemented and tested |
 | Backend: list services and stylists | Implemented (`GET /api/services`, `GET /api/stylists`) |
 | Backend: my appointments | Implemented (`GET /api/appointments/mine`) |
-| Backend: stylist schedules, admin | **Not implemented yet** (domain model exists) |
+| Backend: admin (services, stylists, working hours) | Implemented under `/api/admin/**`, ADMIN role only. Stylist schedules: not yet |
 | Frontend | Small demo: register, login, pick stylist and service from dropdowns, check availability, book, cancel; English and Georgian. Deployed on Vercel |
 | CI (GitHub Actions) | Working: backend tests against Postgres, frontend build, backend Docker build |
 | Deployment | Backend and database live on Render, frontend live on Vercel. CORS between them works (preflight request from the Vercel URL returns 200) |
-| Demo data | `backend/src/main/resources/data.sql` upserts 3 stylists (Marita, Mancho, Nina) and 3 services, with English and Georgian names, and adds Mon-Sat 09:00-18:00 working hours for stylists that have none |
+| Demo data | `backend/src/main/resources/data.sql` inserts 3 stylists (Marita, Mancho, Nina) and 3 services (English and Georgian names), and Mon-Sat 09:00-18:00 hours for stylists that have none. It only inserts missing rows, so admin edits survive a redeploy (but a deleted demo row comes back, and a stylist whose hours were all removed gets the default hours again) |
 | Authentication | JWT (HS256, 60 min): login returns a signed token, the server reads the customer from the token. Public: register, login, catalog, availability. Everything else needs `Authorization: Bearer <token>` |
 
 ## Tech stack
@@ -129,7 +129,7 @@ SalonBooking/
 
 The frontend (`frontend/`) is a small React 18 + Vite single-page app, built to try the API from a browser and to practice deploying a static site on Vercel. Live: https://salonbooking-frontend-flame.vercel.app/
 
-- **Pages/flows:** register, log in, choose a stylist and service from dropdowns, check availability for a time slot, book it, cancel it.
+- **Pages/flows:** register, log in, choose a stylist and service from dropdowns, check availability for a time slot, book it, cancel it. Admins also get an Admin tab to manage services, stylists and weekly working hours.
 - **Languages:** English and Georgian, switched with the EN / ქარ buttons in the header (choice saved in `localStorage`). UI text lives in `src/i18n.js`. Stylist and service names come from the API (`name` and `nameKa`).
 - **Structure:** `src/api.js` (all `fetch` calls, base URL from `VITE_API_URL`), `src/App.jsx` (auth form and booking screen), `src/i18n.js` (translations), `src/styles.css` (theme).
 - **Styling:** plain CSS with a soft pink/mauve palette from Coolors (`#d6c7cf #c6bbc1 #d5cbd0 #e8dce2 #ebe1e6 #f2e4ea #f2e4eb #f6e7ee #f4e6ed #f6ebf0`). These are very light, so text and buttons use darker plum tones derived from them.
@@ -148,6 +148,9 @@ More detail in [`frontend/README.md`](frontend/README.md).
 | GET | `/api/services` | List services with `name`, `nameKa`, duration, price (SALON-03) |
 | GET | `/api/stylists/{stylistId}/availability` | Check a time slot (SALON-05) |
 | POST | `/api/appointments` | Book (SALON-06). **Needs token**; customer taken from it. Optional `Idempotency-Key` header makes retries safe |
+| POST/PUT/DELETE | `/api/admin/services[/{id}]` | Manage services (SALON-10). **ADMIN only** |
+| POST/PUT/DELETE | `/api/admin/stylists[/{id}]` | Manage stylists. **ADMIN only** |
+| GET/PUT | `/api/admin/stylists/{id}/working-hours` | Read / replace a weekly schedule, with validation (SALON-11). **ADMIN only** |
 | GET | `/api/appointments/mine` | My appointments, newest first, including cancelled (SALON-07). **Needs token** |
 | DELETE | `/api/appointments/{appointmentId}` | Cancel (SALON-08). **Needs token**, owner only (403 otherwise) |
 | GET | `/actuator/health` | Health check (used by Render) |
@@ -185,7 +188,7 @@ cd backend
 mvn test     # integration tests need Postgres running
 ```
 
-- 32 tests: 18 unit tests (overlap logic, booking rules, idempotent booking, access control, JWT issue/verify) and 14 integration tests (Postgres constraints, plus HTTP-level access control: 401 without a token, 403 cancelling someone else's appointment, token identity beats request body).
+- 59 tests: 31 unit tests (overlap logic, booking rules, idempotent booking, access control, JWT, admin bootstrap, working-hours validation) and 28 integration tests (Postgres constraints, plus HTTP-level access control: 401 without a token, 403 cancelling someone else's appointment, token identity beats request body).
 - GitHub Actions (`.github/workflows/ci.yml`) runs three parallel jobs on every push and pull request to `main`: backend tests against a Postgres service container, the frontend production build, and the backend Docker image build.
 
 
@@ -218,6 +221,7 @@ Using each for what it does best also lets the two folders deploy independently.
 | `CORS_ALLOWED_ORIGINS` | Render (manual) | Frontend URL(s) allowed to call the API |
 | `JWT_SECRET` | Render (generated by `render.yaml`) | Signs login tokens, at least 32 bytes. Never commit it; the built-in dev default is for local use only |
 | `JWT_TTL_MINUTES` | optional | Token lifetime, default 60 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Render (set manually) | Creates the first admin at startup. Password at least 12 characters. An existing non-admin account with that email is **never** promoted. Optional: without them there is no admin |
 | `VITE_API_URL` | Vercel | Backend URL |
 
 ### Free-tier notes
@@ -230,8 +234,8 @@ Using each for what it does best also lets the two folders deploy independently.
 Not implemented or simplified at this stage:
 
 - **No admin API.** Stylists, services and working hours come only from the seed data in `data.sql`; there are no endpoints to manage them (SALON-10/11).
-- **Missing endpoints** for stylist schedules and admin management (SALON-09/10/11).
-- **Token storage.** The JWT is kept in `localStorage`, which any script on the page could read (an XSS risk). There is no refresh token or logout-on-server (tokens just expire after 60 minutes), and no roles yet: admin endpoints will need a role claim.
+- **Missing endpoint:** stylist schedules (SALON-09).
+- **Token storage.** The JWT is kept in `localStorage`, which any script on the page could read (an XSS risk). There is no refresh token or logout-on-server (tokens just expire after 60 minutes). The role is baked into the token, so a role change takes effect when the token expires.
 - **Frontend is a demo.** Only the UI text and catalog names are translated.
 - **No load test yet** for NFR-01/02 (2 seconds at 50 users).
 - **Deployment not hardened:** no staging, no monitoring, free-tier limits.

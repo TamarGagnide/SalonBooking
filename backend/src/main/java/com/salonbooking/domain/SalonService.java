@@ -33,6 +33,18 @@ public class SalonService {
         this.price = price;
     }
 
+    public SalonService(String name, String nameKa, int durationMinutes, BigDecimal price) {
+        this(name, durationMinutes, price);
+        this.nameKa = nameKa;
+    }
+
+    public void update(String name, String nameKa, int durationMinutes, BigDecimal price) {
+        this.name = name;
+        this.nameKa = nameKa;
+        this.durationMinutes = durationMinutes;
+        this.price = price;
+    }
+
     public Long getId() {
         return id;
     }
