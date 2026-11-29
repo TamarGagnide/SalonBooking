@@ -74,6 +74,33 @@ class AppointmentRepositoryIntegrationTest {
     }
 
     @Test
+    void databaseRejectsSecondAppointmentWithSameIdempotencyKeyForSameCustomer() {
+        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        String key = "key-" + System.nanoTime();
+        appointmentRepository.save(new Appointment(customerA, stylist, service, start, start.plusHours(1), key));
+
+        // Different, non-overlapping slot: only the unique (customer_id, idempotency_key) index can fire
+        Appointment duplicateKey = new Appointment(customerA, stylist, service,
+                start.plusHours(3), start.plusHours(4), key);
+
+        assertThatThrownBy(() -> appointmentRepository.saveAndFlush(duplicateKey))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(appointmentRepository.findByCustomerIdAndIdempotencyKey(customerA.getId(), key)).isPresent();
+    }
+
+    @Test
+    void sameIdempotencyKeyIsAllowedForDifferentCustomers() {
+        LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        String key = "shared-" + System.nanoTime();
+        appointmentRepository.save(new Appointment(customerA, stylist, service, start, start.plusHours(1), key));
+
+        Appointment other = appointmentRepository.saveAndFlush(
+                new Appointment(customerB, stylist, service, start.plusHours(2), start.plusHours(3), key));
+
+        assertThat(other.getId()).isNotNull();
+    }
+
+    @Test
     void databaseAllowsBackToBackAppointmentsForSameStylist() {
         // Arrange
         LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);

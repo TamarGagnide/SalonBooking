@@ -131,6 +131,7 @@ function Booking({ user }) {
   const [availability, setAvailability] = useState(null);
   const [msg, setMsg] = useState(null);
   const [booked, setBooked] = useState([]);
+  const [bookingKey, setBookingKey] = useState(api.newIdempotencyKey);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,6 +161,7 @@ function Booking({ user }) {
   const set = (k) => (e) => {
     setForm({ ...form, [k]: e.target.value });
     setAvailability(null);
+    setBookingKey(api.newIdempotencyKey()); // a changed request is a new booking attempt
   };
 
   const service = services.find((s) => String(s.id) === form.serviceId);
@@ -200,8 +202,9 @@ function Booking({ user }) {
         serviceId: Number(form.serviceId),
         startTime,
         endTime,
-      });
-      setBooked([appt, ...booked]);
+      }, bookingKey);
+      setBookingKey(api.newIdempotencyKey());
+      setBooked(booked.some((a) => a.id === appt.id) ? booked : [appt, ...booked]);
       setAvailability(null);
       setMsg({ type: 'ok', text: t('booked', { id: appt.id }) });
     } catch (err) {

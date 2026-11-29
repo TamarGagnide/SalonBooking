@@ -48,3 +48,10 @@ CREATE TABLE IF NOT EXISTS appointments (
 -- Georgian display names (existing databases get the column added on startup)
 ALTER TABLE stylists ADD COLUMN IF NOT EXISTS name_ka VARCHAR(255);
 ALTER TABLE services ADD COLUMN IF NOT EXISTS name_ka VARCHAR(255);
+
+-- Idempotent booking: a client-generated key makes a retried POST return the original
+-- appointment instead of a false 409. Unique per customer, only when a key was sent.
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_customer_idempotency_key
+    ON appointments (customer_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
