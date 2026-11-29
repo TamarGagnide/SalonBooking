@@ -85,3 +85,21 @@ Coverage reporting is not set up (the Jacoco plugin was removed to keep the buil
 ## Code review of another team
 
 **Not produced here** — this requires an actual second team's repository or pull request, which doesn't exist for this solo project. This is flagged as a manual action item: once a peer team's code is available (in class or via a shared repo), review it for 3+ substantive comments following the same standard applied here (correctness, boundary cases, and whether their NFRs are actually enforced in code, not just asserted in a README).
+
+## Later additions (after the first milestone)
+
+The first milestone's 11 tests are described above. Later feature work added more, bringing the suite to **80 tests, all passing** (37 unit, 43 integration). This run was on Windows with JDK 21, Maven 3.9 and a real PostgreSQL 16.4 instance (not mocks); CI runs the same suite on every pull request.
+
+| Area | Scenarios | Covered by |
+|---|---|---|
+| Idempotent booking | Same key + same request returns the original appointment without a second insert; same key + different request is rejected (422); a new key stores the key; two identical racing requests resolve to the winner's appointment; the unique index rejects a duplicate key per customer but allows the same key for different customers | `AppointmentServiceTest` (4 tests), `AppointmentRepositoryIntegrationTest` (2 tests) |
+| JWT | Token decodes to the customer id and role and expires in the future; a token signed with another secret, an expired token, and a tampered payload are all rejected | `TokenServiceTest` |
+| Access control over HTTP (NFR-04) | Public endpoints work without a token; 401 without or with a garbage token; the customer id in the body is ignored in favour of the token; 403 when cancelling another customer's appointment (and it stays active); owner can cancel; 404 for a missing appointment; login returns a token and a wrong password does not | `AccessControlIntegrationTest` |
+| My appointments (SALON-07) | 401 without a token; returns only the caller's own appointments, newest first; includes cancelled ones | `AccessControlIntegrationTest` |
+| Admin (SALON-10/11) | Admin endpoints return 401 without a token and 403 for a customer, and change nothing; create, update, delete a service; invalid services are 400; deleting a service with appointments is 409; stylists can be created, renamed, deleted; replacing working hours changes availability; overlapping or backwards hours are 400 and keep the old schedule | `AdminIntegrationTest`, `WorkingHoursValidatorTest` |
+| First admin bootstrap | Nothing happens when not configured; a short password creates nothing; a free email creates a hashed ADMIN; an existing non-admin account is **never promoted**; an existing admin's password is rotated from the environment | `AdminBootstrapTest` |
+| Stylist schedule (SALON-09) | A stylist sees only their own day (active appointments, earliest first, no customer email); another stylist and a customer get 403; admin sees any; unknown stylist is 404; linking an account grants STYLIST, unlinking and deleting demote it; an account already linked elsewhere is 409; an admin account keeps ADMIN | `ScheduleServiceTest`, `ScheduleIntegrationTest` |
+
+Run locally: `mvn test`. The integration tests need Postgres on `localhost:5432`. To use another host or port: `mvn test -DintegrationTest.dbHost=... -DintegrationTest.dbPort=...`.
+
+What is still not covered: no browser (end-to-end UI) tests, no load test for NFR-01/02, and the frontend has no unit tests.
