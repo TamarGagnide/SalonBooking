@@ -43,7 +43,8 @@ The core engineering problem is the no-double-booking rule (see [Design decision
 | Requirements (stakeholders, NFRs, MVP stories) | Written (see bottom of this file) |
 | Backend: register, login, availability, book, cancel | Implemented and tested |
 | Backend: list services and stylists | Implemented (`GET /api/services`, `GET /api/stylists`) |
-| Backend: my appointments, stylist schedules, admin | **Not implemented yet** (domain model exists) |
+| Backend: my appointments | Implemented (`GET /api/appointments/mine`) |
+| Backend: stylist schedules, admin | **Not implemented yet** (domain model exists) |
 | Frontend | Small demo: register, login, pick stylist and service from dropdowns, check availability, book, cancel; English and Georgian. Deployed on Vercel |
 | CI (GitHub Actions) | Working: backend tests against Postgres, frontend build, backend Docker build |
 | Deployment | Backend and database live on Render, frontend live on Vercel. CORS between them works (preflight request from the Vercel URL returns 200) |
@@ -133,7 +134,7 @@ The frontend (`frontend/`) is a small React 18 + Vite single-page app, built to 
 - **Structure:** `src/api.js` (all `fetch` calls, base URL from `VITE_API_URL`), `src/App.jsx` (auth form and booking screen), `src/i18n.js` (translations), `src/styles.css` (theme).
 - **Styling:** plain CSS with a soft pink/mauve palette from Coolors (`#d6c7cf #c6bbc1 #d5cbd0 #e8dce2 #ebe1e6 #f2e4ea #f2e4eb #f6e7ee #f4e6ed #f6ebf0`). These are very light, so text and buttons use darker plum tones derived from them.
 - **Config:** `VITE_API_URL` is the backend URL. Vite bakes it into the build, so it must be set in Vercel *before* deploying.
-- **Limits:** the bookings list only shows bookings made in the current session (no "my appointments" endpoint yet). Error messages from the API itself are in English except the common ones, which the UI translates. The JWT is kept in `localStorage` with the user, and is sent as a Bearer header. When the server rejects it (expired after 60 minutes), the UI logs out and shows a message.
+- **Limits:** Error messages from the API itself are in English except the common ones, which the UI translates. The JWT is kept in `localStorage` with the user, and is sent as a Bearer header. When the server rejects it (expired after 60 minutes), the UI logs out and shows a message.
 
 More detail in [`frontend/README.md`](frontend/README.md).
 
@@ -147,6 +148,7 @@ More detail in [`frontend/README.md`](frontend/README.md).
 | GET | `/api/services` | List services with `name`, `nameKa`, duration, price (SALON-03) |
 | GET | `/api/stylists/{stylistId}/availability` | Check a time slot (SALON-05) |
 | POST | `/api/appointments` | Book (SALON-06). **Needs token**; customer taken from it. Optional `Idempotency-Key` header makes retries safe |
+| GET | `/api/appointments/mine` | My appointments, newest first, including cancelled (SALON-07). **Needs token** |
 | DELETE | `/api/appointments/{appointmentId}` | Cancel (SALON-08). **Needs token**, owner only (403 otherwise) |
 | GET | `/actuator/health` | Health check (used by Render) |
 
@@ -228,9 +230,9 @@ Using each for what it does best also lets the two folders deploy independently.
 Not implemented or simplified at this stage:
 
 - **No admin API.** Stylists, services and working hours come only from the seed data in `data.sql`; there are no endpoints to manage them (SALON-10/11).
-- **Missing endpoints** for "my appointments", stylist schedules and admin management (SALON-07/09/10/11).
+- **Missing endpoints** for stylist schedules and admin management (SALON-09/10/11).
 - **Token storage.** The JWT is kept in `localStorage`, which any script on the page could read (an XSS risk). There is no refresh token or logout-on-server (tokens just expire after 60 minutes), and no roles yet: admin endpoints will need a role claim.
-- **Frontend is a demo.** Bookings only show for the current session, and only the UI text and catalog names are translated.
+- **Frontend is a demo.** Only the UI text and catalog names are translated.
 - **No load test yet** for NFR-01/02 (2 seconds at 50 users).
 - **Deployment not hardened:** no staging, no monitoring, free-tier limits.
 - **No coverage report.** Suggestion for later: add the Jacoco Maven plugin and upload its report from CI, then add `@WebMvcTest` tests for the controllers.

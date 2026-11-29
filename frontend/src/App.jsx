@@ -136,11 +136,12 @@ function Booking({ user }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.listStylists(), api.listServices()])
-      .then(([st, sv]) => {
+    Promise.all([api.listStylists(), api.listServices(), api.myAppointments()])
+      .then(([st, sv, mine]) => {
         if (cancelled) return;
         setStylists(st);
         setServices(sv);
+        setBooked(mine);
         setForm((f) => ({
           ...f,
           stylistId: st[0] ? String(st[0].id) : '',

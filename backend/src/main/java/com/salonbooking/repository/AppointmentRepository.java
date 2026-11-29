@@ -25,4 +25,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                        @Param("status") AppointmentStatus status);
 
     Optional<Appointment> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
+
+    List<Appointment> findByCustomerIdOrderByStartTimeDesc(Long customerId);
 }
