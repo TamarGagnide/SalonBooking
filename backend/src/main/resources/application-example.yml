@@ -19,7 +19,8 @@ app:
     # Comma-separated frontend origins, exact URL, no trailing slash
     allowed-origins: http://localhost:5173
 
-  # Reserved for upcoming features. Generate a long random value, for example:
+  # JWT signing secret (HS256), at least 32 bytes. Generate a long random value, for example:
   #   openssl rand -base64 48
   jwt:
-    secret: CHANGE_ME_LONG_RANDOM_STRING
+    secret: CHANGE_ME_LONG_RANDOM_STRING_AT_LEAST_32_BYTES
+    ttl-minutes: 60

@@ -25,7 +25,7 @@ The backend is on a free Render plan that sleeps when idle, so the first request
 - The bookings list only shows bookings made in the current session, because the backend has no "my appointments" endpoint yet.
 - Booking needs stylists, services and working hours in the database. `backend/src/main/resources/data.sql` seeds them (Monday to Saturday, 09:00-18:00), so pick a time inside that window.
 - Error messages that come straight from the API are in English; the common ones are translated in `src/i18n.js`.
-- Login is simplified: the user object is kept in `localStorage` and there are no tokens.
+- Login returns a JWT, stored in `localStorage` with the user and sent as `Authorization: Bearer`. A 401 from the API logs the user out.
 
 ## Structure
 

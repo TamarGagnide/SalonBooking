@@ -48,13 +48,13 @@ The core engineering problem is the no-double-booking rule (see [Design decision
 | CI (GitHub Actions) | Working: backend tests against Postgres, frontend build, backend Docker build |
 | Deployment | Backend and database live on Render, frontend live on Vercel. CORS between them works (preflight request from the Vercel URL returns 200) |
 | Demo data | `backend/src/main/resources/data.sql` upserts 3 stylists (Marita, Mancho, Nina) and 3 services, with English and Georgian names, and adds Mon-Sat 09:00-18:00 working hours for stylists that have none |
-| Authentication | Simplified: no tokens or sessions (see limitations) |
+| Authentication | JWT (HS256, 60 min): login returns a signed token, the server reads the customer from the token. Public: register, login, catalog, availability. Everything else needs `Authorization: Bearer <token>` |
 
 ## Tech stack
 
 | Layer | Technology | Why it is here |
 |---|---|---|
-| Backend | Java 21, Spring Boot 3.3 (Web, Data JPA, Validation, Actuator, Security-Crypto) | Common, well documented, good for layered design |
+| Backend | Java 21, Spring Boot 3.3 (Web, Data JPA, Validation, Actuator, Security + JWT resource server) | Common, well documented, good for layered design |
 | Database | PostgreSQL 16 | Relational data, plus a constraint type that prevents overlaps |
 | Frontend | React 18 + Vite | Simple SPA, easy to host statically |
 | Tests | JUnit 5, Mockito | Unit tests and integration tests |
@@ -118,7 +118,7 @@ SalonBooking/
 
 **Why check overlaps twice?** The service layer checks availability first so it can return a friendly error. But two requests can pass that check at the same instant (a race condition). The database constraint is the real safety net: one of the two inserts fails. An integration test proves this against real Postgres.
 
-**Why only `spring-security-crypto`?** Full Spring Security (sessions, tokens, filters) is a big topic. For this stage I only hash passwords with BCrypt and check access rules in the service layer (a customer can only cancel their own appointment).
+**Why JWT and not sessions?** The API and the UI are on different origins and the API is stateless, so a signed token in an `Authorization` header is simpler than cookies (and avoids CSRF). The token carries the customer id (`sub`); controllers read it from the verified token and ignore any customer id in the body, so one customer cannot act as another. Spring Security uses the built-in Nimbus JWT support (HS256 with `JWT_SECRET`), not a hand-written filter. Passwords are still hashed with BCrypt.
 
 **Why environment variables for config?** The same Docker image should run locally and on Render. Database credentials, port and allowed frontend origins come from env vars with local defaults.
 
@@ -133,7 +133,7 @@ The frontend (`frontend/`) is a small React 18 + Vite single-page app, built to 
 - **Structure:** `src/api.js` (all `fetch` calls, base URL from `VITE_API_URL`), `src/App.jsx` (auth form and booking screen), `src/i18n.js` (translations), `src/styles.css` (theme).
 - **Styling:** plain CSS with a soft pink/mauve palette from Coolors (`#d6c7cf #c6bbc1 #d5cbd0 #e8dce2 #ebe1e6 #f2e4ea #f2e4eb #f6e7ee #f4e6ed #f6ebf0`). These are very light, so text and buttons use darker plum tones derived from them.
 - **Config:** `VITE_API_URL` is the backend URL. Vite bakes it into the build, so it must be set in Vercel *before* deploying.
-- **Limits:** the bookings list only shows bookings made in the current session (no "my appointments" endpoint yet). Error messages from the API itself are in English except the common ones, which the UI translates. Login state is just the user object in `localStorage` (no tokens).
+- **Limits:** the bookings list only shows bookings made in the current session (no "my appointments" endpoint yet). Error messages from the API itself are in English except the common ones, which the UI translates. The JWT is kept in `localStorage` with the user, and is sent as a Bearer header. When the server rejects it (expired after 60 minutes), the UI logs out and shows a message.
 
 More detail in [`frontend/README.md`](frontend/README.md).
 
@@ -142,12 +142,12 @@ More detail in [`frontend/README.md`](frontend/README.md).
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/customers` | Register (SALON-01) |
-| POST | `/api/auth/login` | Log in (SALON-02) |
+| POST | `/api/auth/login` | Log in (SALON-02). Returns `{id, name, email, token}` |
 | GET | `/api/stylists` | List stylists with `name` and `nameKa` (SALON-04) |
 | GET | `/api/services` | List services with `name`, `nameKa`, duration, price (SALON-03) |
 | GET | `/api/stylists/{stylistId}/availability` | Check a time slot (SALON-05) |
-| POST | `/api/appointments` | Book (SALON-06). Optional `Idempotency-Key` header makes retries safe |
-| DELETE | `/api/appointments/{appointmentId}` | Cancel (SALON-08) |
+| POST | `/api/appointments` | Book (SALON-06). **Needs token**; customer taken from it. Optional `Idempotency-Key` header makes retries safe |
+| DELETE | `/api/appointments/{appointmentId}` | Cancel (SALON-08). **Needs token**, owner only (403 otherwise) |
 | GET | `/actuator/health` | Health check (used by Render) |
 
 ## Running locally
@@ -183,7 +183,7 @@ cd backend
 mvn test     # integration tests need Postgres running
 ```
 
-- 17 tests: 13 unit tests (overlap logic, booking rules, idempotent booking, access control) and 4 integration tests (Postgres rejecting a double-booking insert and a repeated idempotency key).
+- 32 tests: 18 unit tests (overlap logic, booking rules, idempotent booking, access control, JWT issue/verify) and 14 integration tests (Postgres constraints, plus HTTP-level access control: 401 without a token, 403 cancelling someone else's appointment, token identity beats request body).
 - GitHub Actions (`.github/workflows/ci.yml`) runs three parallel jobs on every push and pull request to `main`: backend tests against a Postgres service container, the frontend production build, and the backend Docker image build.
 
 
@@ -214,6 +214,8 @@ Using each for what it does best also lets the two folders deploy independently.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Render (from `render.yaml`) | Database connection |
 | `PORT` | Render (injected) | HTTP port |
 | `CORS_ALLOWED_ORIGINS` | Render (manual) | Frontend URL(s) allowed to call the API |
+| `JWT_SECRET` | Render (generated by `render.yaml`) | Signs login tokens, at least 32 bytes. Never commit it; the built-in dev default is for local use only |
+| `JWT_TTL_MINUTES` | optional | Token lifetime, default 60 |
 | `VITE_API_URL` | Vercel | Backend URL |
 
 ### Free-tier notes
@@ -227,7 +229,7 @@ Not implemented or simplified at this stage:
 
 - **No admin API.** Stylists, services and working hours come only from the seed data in `data.sql`; there are no endpoints to manage them (SALON-10/11).
 - **Missing endpoints** for "my appointments", stylist schedules and admin management (SALON-07/09/10/11).
-- **Simplified authentication.** Login returns the customer record, and the client sends its own `customerId`. A real system would issue tokens (for example JWT) and read the identity from them on the server, so one user cannot act as another. As it stands this weakens the NFR-04 guarantee.
+- **Token storage.** The JWT is kept in `localStorage`, which any script on the page could read (an XSS risk). There is no refresh token or logout-on-server (tokens just expire after 60 minutes), and no roles yet: admin endpoints will need a role claim.
 - **Frontend is a demo.** Bookings only show for the current session, and only the UI text and catalog names are translated.
 - **No load test yet** for NFR-01/02 (2 seconds at 50 users).
 - **Deployment not hardened:** no staging, no monitoring, free-tier limits.

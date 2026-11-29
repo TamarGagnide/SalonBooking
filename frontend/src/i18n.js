@@ -42,6 +42,7 @@ export const messages = {
     invalidCredentials: 'Wrong email or password.',
     emailTaken: 'This email is already registered.',
     forbidden: 'You are not allowed to do that.',
+    sessionExpired: 'Your session expired. Please log in again.',
   },
   ka: {
     welcomeBack: 'კეთილი იყოს თქვენი დაბრუნება',
@@ -79,6 +80,7 @@ export const messages = {
     invalidCredentials: 'ელფოსტა ან პაროლი არასწორია.',
     emailTaken: 'ეს ელფოსტა უკვე რეგისტრირებულია.',
     forbidden: 'ამ მოქმედების უფლება არ გაქვთ.',
+    sessionExpired: 'სესია ამოიწურა. გთხოვთ, თავიდან შეხვიდეთ.',
   },
 };
 

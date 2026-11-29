@@ -4,7 +4,8 @@ import { LANGS, LangContext, useI18n } from './i18n.js';
 
 function loadUser() {
   try {
-    return JSON.parse(localStorage.getItem('salon_user'));
+    const user = JSON.parse(localStorage.getItem('salon_user'));
+    return user?.token ? user : null; // sessions saved before JWT login have no token
   } catch {
     return null;
   }
@@ -197,7 +198,6 @@ function Booking({ user }) {
     try {
       const { startTime, endTime } = range();
       const appt = await api.bookAppointment({
-        customerId: user.id,
         stylistId: Number(form.stylistId),
         serviceId: Number(form.serviceId),
         startTime,
@@ -215,7 +215,7 @@ function Booking({ user }) {
   async function cancel(id) {
     setMsg(null);
     try {
-      const res = await api.cancelAppointment(id, user.id);
+      const res = await api.cancelAppointment(id);
       setBooked(booked.map((a) => (a.id === id ? res : a)));
       setMsg({ type: 'ok', text: t('cancelledMsg', { id }) });
     } catch (err) {
@@ -307,15 +307,28 @@ function Booking({ user }) {
 function Shell() {
   const { t } = useI18n();
   const [user, setUser] = useState(loadUser);
+  const [notice, setNotice] = useState(null);
 
   function onAuth(u) {
     localStorage.setItem('salon_user', JSON.stringify(u));
+    setNotice(null);
     setUser(u);
   }
   function logout() {
     localStorage.removeItem('salon_user');
     setUser(null);
   }
+
+  // The server rejected our token (expired or invalid): log out and say why.
+  useEffect(() => {
+    const onExpired = () => {
+      localStorage.removeItem('salon_user');
+      setUser(null);
+      setNotice(t('sessionExpired'));
+    };
+    window.addEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
+  }, [t]);
 
   return (
     <div className="app">
@@ -333,7 +346,10 @@ function Shell() {
           )}
         </div>
       </header>
-      <main>{user ? <Booking user={user} /> : <AuthForm onAuth={onAuth} />}</main>
+      <main>
+        {notice && !user && <p className="msg error">{notice}</p>}
+        {user ? <Booking user={user} /> : <AuthForm onAuth={onAuth} />}
+      </main>
       <footer>{t('footer')}</footer>
     </div>
   );
