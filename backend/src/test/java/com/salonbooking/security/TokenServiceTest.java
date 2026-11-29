@@ -48,6 +48,7 @@ class TokenServiceTest {
 
         assertThat(TokenService.customerId(jwt)).isEqualTo(42L);
         assertThat(jwt.getClaimAsString("name")).isEqualTo("Ana");
+        assertThat(jwt.getClaimAsString("role")).isEqualTo("CUSTOMER");
         assertThat(jwt.getExpiresAt()).isAfter(Instant.now());
     }
 

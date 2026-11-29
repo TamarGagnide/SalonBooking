@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import * as api from './api.js';
 import { LANGS, LangContext, useI18n } from './i18n.js';
+import Admin from './Admin.jsx';
+import Schedule from './Schedule.jsx';
 
 function loadUser() {
   try {
@@ -136,11 +138,12 @@ function Booking({ user }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.listStylists(), api.listServices()])
-      .then(([st, sv]) => {
+    Promise.all([api.listStylists(), api.listServices(), api.myAppointments()])
+      .then(([st, sv, mine]) => {
         if (cancelled) return;
         setStylists(st);
         setServices(sv);
+        setBooked(mine);
         setForm((f) => ({
           ...f,
           stylistId: st[0] ? String(st[0].id) : '',
@@ -308,6 +311,7 @@ function Shell() {
   const { t } = useI18n();
   const [user, setUser] = useState(loadUser);
   const [notice, setNotice] = useState(null);
+  const [view, setView] = useState('booking');
 
   function onAuth(u) {
     localStorage.setItem('salon_user', JSON.stringify(u));
@@ -315,6 +319,7 @@ function Shell() {
     setUser(u);
   }
   function logout() {
+    setView('booking');
     localStorage.removeItem('salon_user');
     setUser(null);
   }
@@ -329,6 +334,11 @@ function Shell() {
     window.addEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(api.SESSION_EXPIRED_EVENT, onExpired);
   }, [t]);
+
+  // The server enforces roles; these tabs only decide what to show.
+  const tabs = [{ id: 'booking', label: t('tabBooking') }];
+  if (user && (user.role === 'ADMIN' || user.role === 'STYLIST')) tabs.push({ id: 'schedule', label: t('tabSchedule') });
+  if (user?.role === 'ADMIN') tabs.push({ id: 'admin', label: t('tabAdmin') });
 
   return (
     <div className="app">
@@ -348,7 +358,24 @@ function Shell() {
       </header>
       <main>
         {notice && !user && <p className="msg error">{notice}</p>}
-        {user ? <Booking user={user} /> : <AuthForm onAuth={onAuth} />}
+        {tabs.length > 1 && (
+          <div className="tabs">
+            {tabs.map((tab) => (
+              <button key={tab.id} className={view === tab.id ? 'active' : 'secondary'} onClick={() => setView(tab.id)}>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {!user ? (
+          <AuthForm onAuth={onAuth} />
+        ) : view === 'admin' && user.role === 'ADMIN' ? (
+          <Admin />
+        ) : view === 'schedule' && (user.role === 'ADMIN' || user.role === 'STYLIST') ? (
+          <Schedule user={user} />
+        ) : (
+          <Booking user={user} />
+        )}
       </main>
       <footer>{t('footer')}</footer>
     </div>

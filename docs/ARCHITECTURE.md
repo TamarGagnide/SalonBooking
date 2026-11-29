@@ -2,7 +2,7 @@
 
 **Scenario:** D — own idea. The product is SalonBooking itself (see `README.md` for scope, stakeholders, NFR-01..04, and the MVP story list). This document chooses and justifies the architecture for that product.
 
-This milestone implements the slice of the MVP that carries the hardest non-functional requirement — NFR-03 (no overlapping appointments) and NFR-04 (access control) — end to end: `SALON-01` (register), `SALON-02` (login), `SALON-05` (check availability), `SALON-06` (book), `SALON-08` (cancel), plus the read-only lists `SALON-03` (services) and `SALON-04` (stylists). The remaining stories (`SALON-07/09/10/11`) have their domain model in place (`Stylist`, `SalonService`, `WorkingHours`) but no API yet; they're deferred to a later milestone of this 3-4 month project.
+The product is built as vertical slices. The first milestone carried the hardest non-functional requirements, NFR-03 (no overlapping appointments) and NFR-04 (access control): `SALON-01` (register), `SALON-02` (login), `SALON-05` (availability), `SALON-06` (book), `SALON-08` (cancel), plus the read-only lists `SALON-03` and `SALON-04`. Later work added `SALON-07` (my appointments), `SALON-09` (stylist schedule), `SALON-10/11` (admin: services, stylists, working hours), JWT authentication with roles, and idempotent booking. All 11 MVP stories are now implemented.
 
 ## Architecture style: layered modular monolith
 
@@ -21,7 +21,7 @@ graph TD
     Client["Client (browser / future SPA)"]
 
     subgraph App["Spring Boot application (single deployable)"]
-        API["API layer<br/>AuthController, CustomerController,<br/>AppointmentController"]
+        API["Security filter (JWT, roles)<br/>API layer: Auth, Customer, Catalog,<br/>Appointment, Schedule, Admin controllers"]
         SVC["Service layer<br/>AppointmentService<br/>(overlap + working-hours + access-control logic)"]
         REPO["Repository layer<br/>Spring Data JPA repositories"]
     end
@@ -45,19 +45,26 @@ The service layer checks availability *before* writing (fast rejection with a cl
 - **Dependency Injection** — every service/controller takes its collaborators via constructor injection (Spring's core pattern), which is also what makes `AppointmentServiceTest` able to substitute mocked repositories.
 - **Service layer pattern** — `AppointmentService` holds all booking business rules (overlap check, working-hours check, cancellation authorization); controllers stay thin and only translate HTTP ↔ domain calls.
 
-**Frontend (planned, not built this milestone):** a component-based UI (e.g. React) with a container/presentational split — container components call the 5 REST endpoints below and own state; presentational components stay pure render logic. No frontend code exists yet; this is a design commitment for the next milestone.
+**Frontend (implemented):** a React 18 + Vite single-page app (`frontend/`). `src/api.js` holds every HTTP call and attaches the JWT; `App.jsx`, `Admin.jsx` and `Schedule.jsx` are the screens (booking, admin panel, stylist schedule), shown by role. The server enforces permissions; the UI only hides what a role cannot use.
 
 ## API
 
-5 REST endpoints (implemented and manually exercised):
+REST endpoints. Public: register, login, catalog, availability. Everything else needs `Authorization: Bearer <JWT>`; `/api/admin/**` needs the ADMIN role. Integration tests exercise each through the real security filter.
 
 | Method | Path | Story | Request body | Response |
 |---|---|---|---|---|
 | POST | `/api/customers` | SALON-01 | `{name, email, password}` | `201` `{id, name, email}` or `409` if email taken |
-| POST | `/api/auth/login` | SALON-02 | `{email, password}` | `200` `{id, name, email}` or `401` |
+| POST | `/api/auth/login` | SALON-02 | `{email, password}` | `200` `{id, name, email, role, token}` or `401` |
 | GET | `/api/stylists/{stylistId}/availability?startTime=&endTime=` | SALON-05 | — | `200` `{stylistId, startTime, endTime, available}` |
-| POST | `/api/appointments` | SALON-06 | `{stylistId, serviceId, startTime, endTime}` + `Authorization: Bearer` | `201` appointment, `401` no/invalid token, `409` slot unavailable |
+| POST | `/api/appointments` | SALON-06 | optional `Idempotency-Key` header, `{stylistId, serviceId, startTime, endTime}` + `Authorization: Bearer` | `201` appointment, `401` no/invalid token, `409` slot unavailable |
 | DELETE | `/api/appointments/{appointmentId}` | SALON-08 | no body, `Authorization: Bearer` | `200` cancelled appointment, `401` no/invalid token, `403` if not the owner (NFR-04), `404` if missing |
+| GET | `/api/appointments/mine` | SALON-07 | — | `200` the caller's appointments, newest first |
+| GET | `/api/stylists/{id}/schedule?date=` | SALON-09 | — | `200` active appointments of that day. Own schedule or ADMIN, else `403`. No customer emails |
+| GET | `/api/stylists/mine` | SALON-09 | — | `200` the stylist profile linked to the login, `404` if none |
+| POST/PUT/DELETE | `/api/admin/services[/{id}]` | SALON-10 | `{name, nameKa, durationMinutes, price}` | ADMIN only. `409` when deleting a service that has appointments |
+| POST/PUT/DELETE | `/api/admin/stylists[/{id}]` | SALON-11 | `{name, nameKa}` | ADMIN only |
+| GET/PUT | `/api/admin/stylists/{id}/working-hours` | SALON-11 | list of `{dayOfWeek, startTime, endTime}` | ADMIN only. Replaces the schedule, `400` on overlap |
+| PUT/DELETE | `/api/admin/stylists/{id}/account` | SALON-09 | `{email}` | ADMIN only. Links a login to a stylist (grants STYLIST) |
 
 ## Database: PostgreSQL + schema
 
@@ -80,7 +87,7 @@ CREATE TABLE appointments (
 );
 ```
 
-Tables: `customers`, `stylists`, `services`, `working_hours` (FK to `stylists`), `appointments` (FK to all three, plus the exclusion constraint above). Proven live in `docs/TESTING.md`'s integration test.
+Extra columns added later: `customers.role`, `appointments.idempotency_key` (partial unique index per customer), `stylists.account_id` (login linked to a stylist, unique). Tables: `customers`, `stylists`, `services`, `working_hours` (FK to `stylists`), `appointments` (FK to all three, plus the exclusion constraint above). Proven live in `docs/TESTING.md`'s integration test.
 
 ## Tech stack & risks
 

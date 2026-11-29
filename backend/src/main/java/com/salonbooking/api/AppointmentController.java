@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 public class AppointmentController {
@@ -70,6 +71,13 @@ public class AppointmentController {
                 customer, stylist, service, request.startTime(), request.endTime(), key);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(appointment));
+    }
+
+    // GET /api/appointments/mine - SALON-07 View My Appointments (newest first, only the caller's own)
+    @GetMapping("/api/appointments/mine")
+    public List<AppointmentResponse> myAppointments(@AuthenticationPrincipal Jwt jwt) {
+        return appointmentRepository.findByCustomerIdOrderByStartTimeDesc(TokenService.customerId(jwt))
+                .stream().map(AppointmentResponse::from).toList();
     }
 
     // DELETE /api/appointments/{id} - SALON-08 Cancel an Appointment

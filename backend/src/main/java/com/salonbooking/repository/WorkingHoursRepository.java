@@ -7,5 +7,10 @@ import java.time.DayOfWeek;
 import java.util.List;
 
 public interface WorkingHoursRepository extends JpaRepository<WorkingHours, Long> {
+
     List<WorkingHours> findByStylistIdAndDayOfWeek(Long stylistId, DayOfWeek dayOfWeek);
+
+    List<WorkingHours> findByStylistIdOrderByDayOfWeekAscStartTimeAsc(Long stylistId);
+
+    void deleteByStylistId(Long stylistId);
 }

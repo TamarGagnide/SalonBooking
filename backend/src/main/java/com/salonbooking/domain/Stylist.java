@@ -16,11 +16,24 @@ public class Stylist {
     @Column(name = "name_ka")
     private String nameKa;
 
+    @Column(name = "account_id")
+    private Long accountId;
+
     protected Stylist() {
     }
 
     public Stylist(String name) {
         this.name = name;
+    }
+
+    public Stylist(String name, String nameKa) {
+        this.name = name;
+        this.nameKa = nameKa;
+    }
+
+    public void update(String name, String nameKa) {
+        this.name = name;
+        this.nameKa = nameKa;
     }
 
     public Long getId() {
@@ -29,6 +42,14 @@ public class Stylist {
 
     public String getName() {
         return name;
+    }
+
+    public Long getAccountId() {
+        return accountId;
+    }
+
+    public void linkAccount(Long customerId) {
+        this.accountId = customerId;
     }
 
     public String getNameKa() {

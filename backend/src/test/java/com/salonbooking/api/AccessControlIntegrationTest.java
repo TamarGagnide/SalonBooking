@@ -38,7 +38,8 @@ class AccessControlIntegrationTest {
     @DynamicPropertySource
     static void postgresProperties(DynamicPropertyRegistry registry) {
         String dbHost = System.getProperty("integrationTest.dbHost", "localhost");
-        registry.add("spring.datasource.url", () -> "jdbc:postgresql://" + dbHost + ":5432/salonbooking");
+        String dbPort = System.getProperty("integrationTest.dbPort", "5432");
+        registry.add("spring.datasource.url", () -> "jdbc:postgresql://" + dbHost + ":" + dbPort + "/salonbooking");
         registry.add("spring.datasource.username", () -> "salonbooking");
         registry.add("spring.datasource.password", () -> "salonbooking");
     }
@@ -179,6 +180,39 @@ class AccessControlIntegrationTest {
         mvc.perform(delete("/api/appointments/" + anas.getId()).header("Authorization", bearer(ana)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    // ---- SALON-07: my appointments ----
+
+    @Test
+    void myAppointments_withoutToken_returns401() throws Exception {
+        mvc.perform(get("/api/appointments/mine")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void myAppointments_returnsOnlyTheCallersAppointments_newestFirst() throws Exception {
+        Appointment earlier = bookedFor(ana);
+        Appointment later = appointmentRepository.save(new Appointment(
+                ana, stylist, service, start.plusHours(3), start.plusHours(4)));
+        Appointment bekas = appointmentRepository.save(new Appointment(
+                beka, stylist, service, start.plusHours(6), start.plusHours(7)));
+
+        mvc.perform(get("/api/appointments/mine").header("Authorization", bearer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(later.getId()))
+                .andExpect(jsonPath("$[1].id").value(earlier.getId()))
+                .andExpect(jsonPath("$[?(@.id == " + bekas.getId() + ")]").isEmpty());
+    }
+
+    @Test
+    void myAppointments_includesCancelledOnes_soHistoryIsVisible() throws Exception {
+        Appointment appointment = bookedFor(ana);
+        appointment.cancel();
+        appointmentRepository.save(appointment);
+
+        mvc.perform(get("/api/appointments/mine").header("Authorization", bearer(ana)))
+                .andExpect(jsonPath("$[0].status").value("CANCELLED"));
     }
 
     @Test

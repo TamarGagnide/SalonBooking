@@ -55,3 +55,10 @@ ALTER TABLE appointments ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(64);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_customer_idempotency_key
     ON appointments (customer_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
+
+-- Roles: CUSTOMER (default), STYLIST, ADMIN. Admins are created from ADMIN_EMAIL/ADMIN_PASSWORD at startup.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER';
+
+-- A stylist can log in: the admin links a customer account to the stylist (SALON-09 schedule access).
+ALTER TABLE stylists ADD COLUMN IF NOT EXISTS account_id BIGINT REFERENCES customers(id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_stylists_account ON stylists (account_id) WHERE account_id IS NOT NULL;

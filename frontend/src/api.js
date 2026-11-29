@@ -65,6 +65,8 @@ export const checkAvailability = (stylistId, startTime, endTime) =>
 export const newIdempotencyKey = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
+export const myAppointments = () => request('/api/appointments/mine');
+
 export const bookAppointment = (payload, idempotencyKey) =>
   request('/api/appointments', {
     method: 'POST',
@@ -76,3 +78,27 @@ export const cancelAppointment = (appointmentId) =>
   request(`/api/appointments/${appointmentId}`, {
     method: 'DELETE',
   });
+
+// ---- admin (role ADMIN only; the server enforces this, the UI just hides the tab) ----
+const json = (method, payload) => ({ method, body: JSON.stringify(payload) });
+
+export const adminCreateService = (payload) => request('/api/admin/services', json('POST', payload));
+export const adminUpdateService = (id, payload) => request(`/api/admin/services/${id}`, json('PUT', payload));
+export const adminDeleteService = (id) => request(`/api/admin/services/${id}`, { method: 'DELETE' });
+
+export const adminCreateStylist = (payload) => request('/api/admin/stylists', json('POST', payload));
+export const adminUpdateStylist = (id, payload) => request(`/api/admin/stylists/${id}`, json('PUT', payload));
+export const adminDeleteStylist = (id) => request(`/api/admin/stylists/${id}`, { method: 'DELETE' });
+
+export const adminGetWorkingHours = (stylistId) => request(`/api/admin/stylists/${stylistId}/working-hours`);
+export const adminSaveWorkingHours = (stylistId, entries) =>
+  request(`/api/admin/stylists/${stylistId}/working-hours`, json('PUT', entries));
+
+// ---- stylist schedule (SALON-09) ----
+export const myStylistProfile = () => request('/api/stylists/mine');
+export const stylistSchedule = (stylistId, date) =>
+  request(`/api/stylists/${stylistId}/schedule?` + new URLSearchParams({ date }));
+export const adminLinkAccount = (stylistId, email) =>
+  request(`/api/admin/stylists/${stylistId}/account`, json('PUT', { email }));
+export const adminUnlinkAccount = (stylistId) =>
+  request(`/api/admin/stylists/${stylistId}/account`, { method: 'DELETE' });

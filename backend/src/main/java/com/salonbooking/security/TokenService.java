@@ -34,6 +34,7 @@ public class TokenService {
                 .issuedAt(now)
                 .expiresAt(now.plus(ttl))
                 .claim("name", customer.getName())
+                .claim("role", customer.getRole().name())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
